@@ -11,6 +11,14 @@ Read the dated [session handoff](docs/SESSION_HANDOFF.md) when starting or resum
 - Use the [review skill](.agents/skills/review-pr/SKILL.md) in local mode. Record the reviewed base and revision or snapshot, acceptance evidence, and remaining gaps. The owner can inspect and test working changes without a PR or remote CI.
 - A push, PR, published review, merge, Pages update, deployment or EAS build requires fresh task authorization. The authorized December handoff publication applies only to these documentation changes. Once publication is authorized, apply the existing remote workflow and latest-head review and CI gates to the authorized steps.
 
+## GitHub Apps and the publishing bridge
+
+- At session startup, read the [publishing guide](docs/SESSION_BRIDGE.md) and [session bridge workflow](.github/workflows/session-bridge.yml). Reading them applies to local work too. Dispatch requires task authorization and maintainer access.
+- Sol implements and Astra independently reviews in the session. The GitHub Apps `robmkr-agent-worker` (Worker) and `robmkr-agent-reviewer` (Reviewer) publish completed session work. They neither select issues nor execute agents.
+- For authorized publication, confirm the current repository, workflow inputs and full head SHA. Dispatch the workflow from the trusted default branch. Use Worker `create-pr` with the pushed issue branch and its exact SHA. Use Reviewer `review` with the actual independent review, current PR head SHA and verdict. Publish `APPROVE` only after the required CI succeeds on that SHA.
+- Check the workflow result and the PR or review on GitHub. Verify the posting App, the PR head or reviewed commit, and the review verdict where applicable. If the head changes, verify the new revision and repeat the relevant review and CI gates.
+- App private keys stay in GitHub Actions secrets. The local session needs authorized GitHub access to dispatch, with no local PEM or client secret. If access or the bridge is unavailable, report the specific blocker and keep completed work local. Do not bypass a denied dispatch or substitute another account for the bot.
+
 ## Ownership and workflow
 
 - Use the development issue as the canonical implementation specification. Capture the problem, desired behavior/examples, scope/non-goals, numbered acceptance criteria (AC1, AC2), relevant constraints/contracts/data/authorization changes, verification and unresolved decisions. Scale detail to risk: a simple fix needs only a concise problem, expected result, criterion and check; mark irrelevant sections N/A rather than inventing ceremony.
