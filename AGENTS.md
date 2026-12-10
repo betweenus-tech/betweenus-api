@@ -2,20 +2,29 @@
 
 These instructions apply throughout this repository. Keep changes understandable to the next maintainer and verify claims against the actual source, diff, and command output.
 
+## Local-first workflow (10 December 2026)
+
+Read the dated [session handoff](docs/SESSION_HANDOFF.md) when starting or resuming work. The owner's local checkout is the default development and verification environment. This section governs the remote publishing procedures below and in the contributor docs.
+
+- Keep GitHub issue/spec intake and numbered acceptance criteria. For each distinct bug, Astra files an issue or links an exact duplicate before delegating investigation. Record the symptoms and expected behavior. If GitHub is unavailable, save a pending issue draft locally and report the missing intake step. The GitHub issue remains canonical. Record material scope changes there before dependent implementation.
+- Sol implements and Astra independently reviews. Check the actual checkout, branch, head and dirty files first. Keep one writer per workspace, preserve the owner's changes and private environment, and agree which checkout will run the app. If Sol or an independent reviewer is unavailable, report the missing role and label any author checks as self-checks.
+- Use the [review skill](.agents/skills/review-pr/SKILL.md) in local mode. Record the reviewed base and revision or snapshot, acceptance evidence, and remaining gaps. The owner can inspect and test working changes without a PR or remote CI.
+- A push, PR, published review, merge, Pages update, deployment or EAS build requires fresh task authorization. The authorized December handoff publication applies only to these documentation changes. Once publication is authorized, apply the existing remote workflow and latest-head review and CI gates to the authorized steps.
+
 ## Ownership and workflow
 
 - Use the development issue as the canonical implementation specification. Capture the problem, desired behavior/examples, scope/non-goals, numbered acceptance criteria (AC1, AC2), relevant constraints/contracts/data/authorization changes, verification and unresolved decisions. Scale detail to risk: a simple fix needs only a concise problem, expected result, criterion and check; mark irrelevant sections N/A rather than inventing ceremony.
 - Before implementation, read the issue and inspect the relevant source, callers, contracts and tests. Clarify blocking ambiguity with the owner before dependent work; continue independent work and record nonblocking assumptions. Reconcile conflicts against source evidence rather than silently guessing behavior. Update the issue with clarified decisions and material scope or acceptance changes before implementing them.
-- Keep changes and verification traceable to acceptance criteria. The PR links the issue and maps each criterion to the change and observed evidence (or an explicit unmet/blocked result). The issue remains canonical; an implementation plan describes an approach, not new requirements. A PR description, plan or chat assumption must not silently redefine the specification.
+- Keep changes and verification traceable to acceptance criteria. The local handoff or authorized PR links the issue and maps each criterion to the change and observed evidence (or an explicit unmet/blocked result). The issue remains canonical; an implementation plan describes an approach, not new requirements. A PR description, plan or chat assumption must not silently redefine the specification.
 - For agent commit attribution use `Sol Agent <sol@betweenus.invalid>`; never guess GitHub noreply addresses or use an unrelated account identity. Commit attribution and authenticated GitHub App identity are separate.
-- Sol implements; Astra manages and independently reviews. Use an isolated branch and worktree from current `origin/main`; never include unrelated local commits or edit another agent's workspace. Do not push directly to `main`.
+- For authorized publication, use an isolated branch and worktree from current `origin/main`. Keep unrelated commits out, respect workspace ownership and publish implementation through a PR.
 - Keep commits and PRs focused. Submit the final diff, exact head SHA, tests run and remaining limitations for review. Do not claim that a check passed unless its result was observed.
 - Astra reviews the latest head independently using [.agents/skills/review-pr/SKILL.md](.agents/skills/review-pr/SKILL.md). An author cannot approve their own change. After a new commit, review its changes and rerun affected checks; prior approval is not evidence for the new head.
 - Merge only after the issue acceptance criteria are met, actionable review findings are resolved, required CI has succeeded for the exact latest head, and the session authorizes merge. Missing, pending, cancelled or failing required checks are not success. Do not bypass repository protections. Branch protection enforcement must be checked, not assumed.
 
 ## Bug report to merge
 
-Every distinct bug follows this seven-step lifecycle, including bugs discovered during implementation or review:
+Issue intake applies to local and published work, including distinct bugs discovered during implementation or review. Follow the local review rules above by default. The full seven-step workflow below covers authorized publication:
 
 1. The owner reports the bug to Astra; development/review discoveries are also brought to Astra.
 2. Astra immediately opens one issue per distinct bug **before handing off investigation or implementation**. Link an existing exact duplicate instead of opening another. Record observed symptoms, available reproduction steps, expected/actual behavior, platform/context and acceptance criteria. Mark unknown facts as unknown; optional missing details must not delay filing. Astra must not prescribe an unverified root cause or implementation.

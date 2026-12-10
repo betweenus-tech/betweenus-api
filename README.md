@@ -2,13 +2,15 @@
 
 A small Fastify + TypeScript monolith for friends and family debt acknowledgements. The sibling `betweenus-mobile` repository contains the Expo client. This repository is independently buildable and deployable. Node 24 is required.
 
+Start a new local Codex session with the [session handoff](docs/SESSION_HANDOFF.md) and the [local-first instructions](AGENTS.md#local-first-workflow-10-december-2026).
+
 ## Development starts with the issue specification
 
 Each development issue is the canonical implementation specification: problem, desired behavior with examples, scope/non-goals, numbered acceptance criteria, relevant constraints/contracts/data and authorization changes, verification, and unresolved decisions. Use the [issue template](.github/ISSUE_TEMPLATE/work_item.md) and [contributor workflow](docs/CONTRIBUTING.md).
 
-Sol inspects the repository against that specification before implementing; clarify material blockers before dependent work, record assumptions, and update the issue before implementing material scope or acceptance changes. Keep detail proportional: a simple fix needs a concise problem, expected result, acceptance criterion and check, not a separate full specification document. The flow is issue/spec → isolated implementation branch → Astra independent review → required CI on the latest SHA → authorized merge. The PR maps changes and observed checks to the issue's acceptance criteria.
+Sol inspects the repository against that specification before implementing; clarify material blockers before dependent work, record assumptions, and update the issue before implementing material scope or acceptance changes. Keep detail proportional: a simple fix needs a concise problem, expected result, acceptance criterion and check, not a separate full specification document. For authorized publication, the flow is issue/spec → isolated implementation branch → Astra independent review → required CI on the latest SHA → authorized merge. The local handoff or authorized PR maps changes and observed checks to the issue's acceptance criteria.
 
-For bugs, including defects found during implementation/review: report to Astra → Astra immediately files one issue per distinct bug (or links an exact duplicate) → delegates Sol to independently investigate/fix → Sol opens the linked PR → Astra reviews → Sol resolves comments → Astra re-reviews the latest head, approves and merges after passing CI and authorization. Filing records symptoms and expected behavior, not an unverified prescribed cause; optional missing details do not delay it. See the [seven-step bug lifecycle](AGENTS.md#bug-report-to-merge).
+Astra files or reuses one GitHub issue per distinct bug in both workflows. When GitHub publication is authorized, the full lifecycle is report to Astra → Astra immediately files one issue per distinct bug (or links an exact duplicate) → delegates Sol to independently investigate/fix → Sol opens the linked PR → Astra reviews → Sol resolves comments → Astra re-reviews the latest head, approves and merges after passing CI and authorization. Filing records symptoms and expected behavior, not an unverified prescribed cause; optional missing details do not delay it. See the [seven-step bug lifecycle](AGENTS.md#bug-report-to-merge).
 
 ## Run the local pilot
 

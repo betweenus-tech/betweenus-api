@@ -1,11 +1,21 @@
 ---
 name: review-pr
-description: Independently review a BetweenUs API pull request against its issue, exact head commit, source behavior and CI evidence before merge.
+description: Independently review local changes or a BetweenUs API pull request against its issue, exact head commit, source behavior and CI evidence before merge.
 ---
 
-# Independent PR review
+# Independent review
 
-Use this procedure when assigned to review a PR. Astra reviews Sol's implementation; do not approve your own work or present author self-checks as independent review.
+Read `AGENTS.md` and the issue or local spec. Astra reviews Sol's implementation independently. Open this file directly when skill discovery is unavailable.
+
+## Local review (default)
+
+1. Record the agreed base and review target. For a local commit, record its full SHA and compare it against the agreed base. For uncommitted work, review a read-only snapshot including staged and unstaged changes and relevant untracked files, with its base and capture time or identifier. Exclude credentials and unrelated edits. Leave the owner's worktree and running app intact.
+2. Read the full scoped diff, callers and relevant contracts/tests. Apply the behavior, evidence and severity criteria in the PR section below. Use focused local checks against the reviewed revision, and identify simulator, device, browser or mocked evidence explicitly. Review can finish locally without a PR or remote CI.
+3. Return findings and verification to Sol and the owner, identifying the exact revision or snapshot and remaining gaps. Re-review the changed revision after corrections. Report an unavailable independent reviewer or missing evidence as such. For distinct bugs follow the issue/spec intake rules in `AGENTS.md`.
+
+## Pull request review (authorized publication)
+
+Use this procedure for a PR when publication is authorized. A local review cannot satisfy the published merge gates without confirming that its reviewed content and evidence apply to the exact PR head and that required CI has passed.
 
 For each distinct bug discovered in review, Astra immediately files an issue before delegating investigation or implementation to Sol, or links an existing exact duplicate. Capture observed symptoms, available reproduction, expected/actual behavior, platform/context and acceptance criteria; keep unknowns explicit and do not wait for optional details. Do not prescribe an unverified root cause or implementation. Corrections for the already-tracked bug stay with its issue. Sol independently investigates and resolves comments; Astra re-reviews the latest head before approving and performing an authorized merge after CI. Never silently fix code as the reviewer or treat session delegation as an autonomous runner/Sol GitHub account.
 
