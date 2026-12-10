@@ -1,10 +1,12 @@
 # Contributor workflow
 
-Read [AGENTS.md](../AGENTS.md) first. Sol implements and Astra independently reviews. This is a manual issue-to-PR process; no unattended dispatcher, OIDC deployment or autonomous agent review is installed. The [manual session bridge](SESSION_BRIDGE.md) can publish already-written PR/review results under scoped Apps after owner setup; it does not perform AI work. Backend deployment remains a separate authorized manual operation. Publishing bridge implementation is tracked in [issue #2](https://github.com/betweenus-tech/betweenus-api/issues/2).
+Read [AGENTS.md](../AGENTS.md) first. Sol implements and Astra independently reviews. Issue intake and publication are manual; no unattended dispatcher, OIDC deployment or autonomous agent review is installed. The [manual session bridge](SESSION_BRIDGE.md) can publish already-written PR/review results under scoped Apps after owner setup; it does not perform AI work. Backend deployment remains a separate authorized manual operation. Publishing bridge implementation is tracked in [issue #2](https://github.com/betweenus-tech/betweenus-api/issues/2).
+
+Local development follows the [local-first instructions](../AGENTS.md#local-first-workflow-10-december-2026) and [session handoff](SESSION_HANDOFF.md). Track work in GitHub issues in both workflows. Apply the PR publication and merge steps below only with current authorization.
 
 ## Bug intake and roles
 
-The bug lifecycle is: report to Astra → Astra immediately files/reuses the exact bug issue → Astra delegates and Sol independently investigates/implements → Sol opens a linked PR → Astra reviews → Sol resolves comments → Astra re-reviews the latest head, approves and merges after passing CI and authorization. See [AGENTS.md](../AGENTS.md#bug-report-to-merge) for the seven steps.
+For authorized GitHub publication, the bug lifecycle is: report to Astra → Astra immediately files/reuses the exact bug issue → Astra delegates and Sol independently investigates/implements → Sol opens a linked PR → Astra reviews → Sol resolves comments → Astra re-reviews the latest head, approves and merges after passing CI and authorization. See [AGENTS.md](../AGENTS.md#bug-report-to-merge) for the seven steps.
 
 This also applies to each distinct bug found during development or review: file or link its issue before investigation/implementation handoff, rather than bundling an untracked fix. Filing captures observed symptoms, available reproduction, expected/actual behavior, platform/context and acceptance criteria; unknown facts stay unknown. Optional missing details do not delay filing, and Astra does not prescribe an unverified diagnosis or implementation. Delegation happens in the current session, not through an assumed Sol account or unattended agent.
 
