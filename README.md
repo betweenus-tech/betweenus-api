@@ -94,3 +94,12 @@ The [manual session publishing bridge](docs/SESSION_BRIDGE.md) can post actual s
 Account saved People and owner-private vault rosters are documented in [People and vault contracts](docs/PEOPLE_VAULTS.md). Apply migration `002_people_vaults.sql` before using the new endpoints. These base routes do not implement account event persistence or grant members access.
 
 [Account events and repayment history](docs/ACCOUNT_EVENTS.md) support owner-private equal/manual splits, an event-level partial payment setting, idempotent payments/undo, archive/reactivate and separate vault balances. Apply migrations through `004_event_partial_payments.sql` before running the updated API.
+
+## Account ledger and MCP
+
+The app creates or restores a verified Supabase identity by email code. Configure both email templates with the numeric token and enable signups. The API never handles the email code. Use the same project URL in both repos.
+
+- Apply migration 006 before launching account-only mobile. `GET /v1/ledger` returns the authenticated owner’s private bookkeeping snapshot and revision. New accounts start at revision zero. Personal entries have no vault ID. Saved people never gain access through an email match.
+- `POST /v1/ledger/commands` accepts a revision and one [validated command](src/ledger.ts) for people, debts, spaces, expenses, payments or reversals. The API computes the next snapshot and stores it atomically using the authenticated subject and expected revision. A stale write returns 409. Reload and reconcile after ambiguous failures before retrying. The current design reads and rewrites one JSONB document per account, intended for small personal ledgers.
+- Confirmed shared debt requests, directory and shared space records retain their existing endpoints. Both views use account currency settings and the authenticated `GET /v1/preferences` and `PUT /v1/preferences` appearance preference. Device-only data is never imported automatically.
+- [Configure read-only MCP OAuth](docs/mcp.md) separately. Without these settings only the ordinary authenticated API is available.

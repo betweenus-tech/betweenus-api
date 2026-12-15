@@ -1,3 +1,4 @@
+import { mcpOptions } from "./mcp.js";
 import { buildApp } from "./app.js";
 import { demoAuth, supabaseAuth } from "./auth.js";
 import { MemoryStore, PostgresStore } from "./store.js";
@@ -28,6 +29,13 @@ const app = await buildApp({
     ? demoAuth()
     : supabaseAuth(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!),
   demo,
+  mcp: demo
+    ? undefined
+    : mcpOptions(
+        process.env.SUPABASE_URL!,
+        process.env.MCP_RESOURCE_URL,
+        process.env.MCP_CLIENT_ID,
+      ),
   logger: true,
   origins: (
     process.env.CORS_ORIGINS ?? "http://localhost:5173,http://localhost:8081"
