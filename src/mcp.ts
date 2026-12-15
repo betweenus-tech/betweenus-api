@@ -154,20 +154,24 @@ export function registerMcp(
               .success
           )
             return error(-32602, "Expected get_balances without arguments");
-          const [personal, debts, spaces] = await Promise.all([
-            store.ledger.get(user),
-            store.listFor(user),
-            store.events.balances(user),
-          ]);
-          const data = {
-            personal: privateBalances(personal.ledger),
-            confirmed: balances(debts, user),
-            sharedSpaces: spaces,
-          };
-          return result({
-            content: [{ type: "text", text: JSON.stringify(data) }],
-            structuredContent: data,
-          });
+          try {
+            const [personal, debts, spaces] = await Promise.all([
+              store.ledger.get(user),
+              store.listFor(user),
+              store.events.balances(user),
+            ]);
+            const data = {
+              personal: privateBalances(personal.ledger),
+              confirmed: balances(debts, user),
+              sharedSpaces: spaces,
+            };
+            return result({
+              content: [{ type: "text", text: JSON.stringify(data) }],
+              structuredContent: data,
+            });
+          } catch {
+            return error(-32603, "Internal error");
+          }
         }
         default:
           return error(-32601, "Method not found");

@@ -7,7 +7,7 @@ import { buildApp } from "../src/app.js";
 import { MemoryStore } from "../src/store.js";
 import { mcpOptions } from "../src/mcp.js";
 
-test("MCP accepts only verified client-bound delegation and cannot access REST, other owners or private fields", async () => {
+async function mcpFixture() {
   const base = "https://auth.invalid",
     resource = "https://api.invalid/mcp",
     clientId = randomUUID(),
@@ -40,13 +40,20 @@ test("MCP accepts only verified client-bound delegation and cannot access REST, 
     method = "tools/call",
     params: object = { name: "get_balances" },
     origin?: string,
+    id: string | number = 1,
   ) =>
     app.inject({
       url: "/mcp",
       method: "POST",
       headers: { authorization: "Bearer " + token, ...(origin && { origin }) },
-      payload: { jsonrpc: "2.0", id: 1, method, params },
+      payload: { jsonrpc: "2.0", id, method, params },
     });
+  return { app, store, sign, call, subject, email, resource };
+}
+
+test("MCP accepts only verified client-bound delegation and cannot access REST, other owners or private fields", async () => {
+  const { app, store, sign, call, subject, email, resource } =
+    await mcpFixture();
   try {
     const res = await app.inject({ url: "/mcp" });
     assert.equal(res.statusCode, 401);
@@ -140,7 +147,37 @@ test("MCP accepts only verified client-bound delegation and cannot access REST, 
   }
 });
 
-test("Supabase hook keeps ordinary sessions unchanged and grants only the registered client for confirmed accounts", async () => {
+test("get_balances correlates a failed ledger read without leaking partial data and allows retry", async (t) => {
+  const { app, store, sign, call } = await mcpFixture();
+  t.after(() => app.close());
+  const token = await sign();
+  t.mock.method(
+    store.ledger,
+    "get",
+    async () => {
+      throw new Error("Private database detail");
+    },
+    { times: 1 },
+  );
+  const failed = await call(
+    token,
+    "tools/call",
+    { name: "get_balances" },
+    undefined,
+    "balance-42",
+  );
+  assert.equal(failed.statusCode, 200);
+  assert.deepEqual(failed.json(), {
+    jsonrpc: "2.0",
+    id: "balance-42",
+    error: { code: -32603, message: "Internal error" },
+  });
+  const retry = (await call(token)).json();
+  assert.equal(retry.id, 1);
+  assert.deepEqual(retry.result.structuredContent.personal, []);
+});
+
+test("Supabase hook minimizes delegated issuance and refresh while preserving first-party sessions", async () => {
   const { PGlite } = await import("@electric-sql/pglite");
   const { readFile } = await import("node:fs/promises");
   const db = new PGlite();
@@ -164,28 +201,102 @@ test("Supabase hook keeps ordinary sessions unchanged and grants only the regist
         .replace("REPLACE_REGISTERED_CLIENT_UUID", client)
         .replace("REPLACE_API_HOST", "api.invalid"),
     );
-    const hook = async (client_id?: string) => {
+    const protocol = {
+      iss: "https://auth.invalid/auth/v1",
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 600,
+      role: "authenticated",
+      aal: "aal1",
+      session_id: randomUUID(),
+      is_anonymous: false,
+      sub,
+      email,
+    };
+    const profile = {
+      ...protocol,
+      aud: "authenticated",
+      phone: "+15550101001",
+      user_metadata: { full_name: "Synthetic User" },
+      app_metadata: { providers: ["email"] },
+      amr: [{ method: "otp" }],
+      future_profile_field: "private",
+    };
+    const hook = async (
+      authentication_method: string,
+      claims: object,
+      client_id?: string,
+    ) => {
       const r = await db.query(
-        "select public.betweenus_access_token($1::jsonb)->'claims' as claims",
+        "select public.betweenus_access_token($1::jsonb) as result",
         [
           JSON.stringify({
-            claims: { email, sub, aud: "authenticated", client_id },
+            user_id: sub,
+            authentication_method,
+            claims,
+            client_id,
           }),
         ],
       );
-      return r.rows[0].claims;
+      return r.rows[0].result;
     };
-    assert.equal((await hook(client)).mcp_access, undefined);
+    const issuance = "oauth_provider/authorization_code";
+    const refresh = "token_refresh";
+    const delegated = { ...profile, client_id: client, scope: "openid email" };
+    const denied = { error: { http_code: 403, message: "Delegation denied" } };
+    assert.deepEqual(await hook(issuance, delegated), denied);
     await db.exec("update auth.users set email_confirmed_at=now()");
-    assert.deepEqual(await hook(), { sub, email, aud: "authenticated" });
-    assert.equal((await hook(randomUUID())).mcp_access, undefined);
-    assert.deepEqual(await hook(client), {
-      sub,
-      email,
+    for (const method of ["otp", refresh]) {
+      assert.deepEqual(await hook(method, profile), { claims: profile });
+    }
+    const expected = {
+      ...protocol,
+      phone: "",
       client_id: client,
+      scope: "openid email",
       aud: "https://api.invalid/mcp",
       mcp_access: "balances:read",
-    });
+    };
+    assert.deepEqual(await hook(issuance, delegated), { claims: expected });
+    const exp = protocol.exp + 300;
+    assert.deepEqual(
+      await hook(refresh, {
+        ...delegated,
+        exp,
+        phone: "+15550101002",
+        user_metadata: { nickname: "Updated" },
+      }),
+      { claims: { ...expected, exp } },
+    );
+    assert.deepEqual(
+      await hook(issuance, { ...profile, scope: "email" }, client),
+      {
+        claims: { ...expected, scope: "email" },
+      },
+    );
+    assert.deepEqual(await hook(issuance, profile), denied);
+    assert.deepEqual(await hook(refresh, delegated, randomUUID()), denied);
+    for (const override of [
+      { client_id: randomUUID(), mcp_access: "balances:read" },
+      { email: "other@example.com" },
+      { is_anonymous: true },
+      { scope: undefined },
+      { scope: "openid" },
+      { scope: "openid email profile" },
+      { scope: "email phone" },
+    ]) {
+      assert.deepEqual(
+        await hook(refresh, { ...delegated, ...override }),
+        denied,
+      );
+    }
+    await db.exec(
+      "update auth.users set banned_until = now() + interval '1 hour'",
+    );
+    assert.deepEqual(await hook(refresh, delegated), denied);
+    await db.exec(
+      "update auth.users set banned_until = null, deleted_at = now()",
+    );
+    assert.deepEqual(await hook(refresh, delegated), denied);
   } finally {
     await db.close();
   }
