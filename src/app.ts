@@ -1,3 +1,5 @@
+import { registerMcp, type McpOptions } from "./mcp.js";
+import { ledgerWrite } from "./ledger.js";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
@@ -25,6 +27,7 @@ import {
 export async function buildApp(options: {
   store: Store;
   auth: Auth;
+  mcp?: McpOptions;
   demo?: boolean;
   origins?: string[];
   logger?: boolean;
@@ -42,13 +45,15 @@ export async function buildApp(options: {
     bodyLimit: 8192,
     requestTimeout: 10000,
   });
+  const origins = options.origins ?? [
+    "http://localhost:5173",
+    "http://localhost:8081",
+  ];
   await app.register(cors, {
-    origin: options.origins ?? [
-      "http://localhost:5173",
-      "http://localhost:8081",
-    ],
+    origin: origins,
+    exposedHeaders: ["WWW-Authenticate"],
     methods: ["GET", "POST", "PATCH", "PUT"],
-    allowedHeaders: ["Authorization", "Content-Type"],
+    allowedHeaders: ["Authorization", "Content-Type", "MCP-Protocol-Version"],
   });
   await app.register(rateLimit, { max: 100, timeWindow: "1 minute" });
   app.setErrorHandler((error, _request, reply) => {
@@ -89,6 +94,27 @@ export async function buildApp(options: {
       throw new ApiError(401, "UNAUTHORIZED", "Bearer token required.");
     return options.auth(authorization.slice(7));
   }
+  app.get("/v1/preferences", async (req) =>
+    options.store.ledger.preferences(await identity(req.headers.authorization)),
+  );
+  app.put("/v1/preferences", async (req) => {
+    const owner = await identity(req.headers.authorization);
+    const { appearance } = z
+      .object({ appearance: z.enum(["system", "light", "dark"]) })
+      .strict()
+      .parse(req.body);
+    return options.store.ledger.preferences(owner, appearance);
+  });
+  app.get("/v1/ledger", async (req, reply) => {
+    const user = await identity(req.headers.authorization);
+    reply.header("Cache-Control", "no-store");
+    return options.store.ledger.get(user);
+  });
+  app.post("/v1/ledger/commands", { bodyLimit: 65536 }, async (req, reply) => {
+    const user = await identity(req.headers.authorization);
+    reply.header("Cache-Control", "no-store");
+    return options.store.ledger.write(user, ledgerWrite.parse(req.body));
+  });
   app.get("/v1/me", async (req) => identity(req.headers.authorization));
   app.get("/v1/debts", async (req) => {
     const u = await identity(req.headers.authorization);
@@ -301,5 +327,7 @@ export async function buildApp(options: {
       );
     },
   );
+  if (options.mcp && !options.demo)
+    registerMcp(app, options.mcp, options.store, origins);
   return app;
 }

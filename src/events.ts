@@ -12,7 +12,7 @@ import {
 } from "./currency.js";
 export const participantRef = z.union([z.literal("self"), uuidInput]);
 const minor = z.number().int().min(1).max(1_000_000_000);
-const calendarDate = z
+export const calendarDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine(
