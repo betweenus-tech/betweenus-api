@@ -790,6 +790,18 @@ test("SQL events preserve base data, owner isolation, idempotent history, RLS an
         "utf8",
       ),
     );
+    for (const file of [
+      "006_private_ledgers.sql",
+      "007_relational_ledgers.sql",
+    ]) {
+      const migration = await readFile(
+        new URL(`../migrations/${file}`, import.meta.url),
+        "utf8",
+      );
+      await db.exec(`BEGIN;
+${migration}
+COMMIT;`);
+    }
     const currencyRows = await db.query<{ code: string; minorUnits: number }>(
       'SELECT code,minor_units AS "minorUnits" FROM currencies',
     );

@@ -1,3 +1,5 @@
+import { writeRows } from "./ledger-sql.js";
+import { transaction } from "./transaction.js";
 import type { SqlPool } from "./store.js";
 import { ApiError, type Identity } from "./domain.js";
 import {
@@ -39,7 +41,7 @@ export class LedgerStore {
   async get({ id }: Identity): Promise<Snapshot> {
     if (!this.pool) return structuredClone(this.memory.get(id) ?? initial());
     const { rows } = await this.pool.query<Snapshot>(
-      "SELECT revision,ledger FROM private_ledgers WHERE owner_id=$1",
+      "SELECT revision,ledger FROM betweenus_private.ledgers WHERE owner_id=$1",
       [id],
     );
     return rows[0] ?? initial();
@@ -57,13 +59,25 @@ export class LedgerStore {
       this.memory.set(user.id, structuredClone(next));
       return next;
     }
-    // Compare-and-swap also covers concurrent first writes and lost responses.
-    const { rows } = await this.pool.query<Snapshot>(
-      revision === 0
-        ? "INSERT INTO private_ledgers(owner_id,ledger,revision) VALUES($1,$2,1) ON CONFLICT DO NOTHING RETURNING revision,ledger"
-        : "UPDATE private_ledgers SET ledger=$2,revision=revision+1 WHERE owner_id=$1 AND revision=$3 RETURNING revision,ledger",
-      revision === 0 ? [user.id, ledger] : [user.id, ledger, revision],
-    );
-    return rows[0] ?? conflict();
+    // This compare-and-swap serializes the whole command, including the
+    // first write. Rollback restores both revision and rows on any failure.
+    return transaction(this.pool, async (db) => {
+      const { rows } = await db.query(
+        revision === 0
+          ? "INSERT INTO private_ledgers(owner_id,revision) VALUES($1,1) ON CONFLICT DO NOTHING RETURNING revision"
+          : "UPDATE private_ledgers SET revision=revision+1 WHERE owner_id=$1 AND revision=$2 RETURNING revision",
+        revision === 0 ? [user.id] : [user.id, revision],
+      );
+      if (!rows.length) conflict();
+      await writeRows(
+        db,
+        user.id,
+        next.revision,
+        command,
+        current.ledger,
+        ledger,
+      );
+      return next;
+    });
   }
 }

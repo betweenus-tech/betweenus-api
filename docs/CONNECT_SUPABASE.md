@@ -53,12 +53,12 @@ DATABASE_URL=YOUR_PRIVATE_POSTGRES_CONNECTION_STRING
 
 Use your actual Expo web origin in `CORS_ORIGINS`. For a device/LAN connection set `HOST=0.0.0.0` only with real authentication enabled and appropriate local network controls. Production requires HTTPS ingress, server secrets and `NODE_ENV=production`; demo mode remains forbidden there.
 
-Recommended: run the repository migration runner, which records migration filenames and prevents accidental double application:
+Follow [Relational ledger cutover](#relational-ledger-cutover) before upgrading an existing database. Use the migration runner to record migration filenames and prevent accidental double application. The example uses a separate private, untracked `.env.migration` file with the database owner's connection for the migration command only.
 
 ```sh
 npm ci
 npm run build
-node --env-file=.env --import tsx src/migrate.ts
+node --env-file=.env.migration --import tsx src/migrate.ts
 node --env-file=.env dist/server.js
 ```
 
@@ -66,7 +66,7 @@ The API does **not** load `.env` automatically. Node's `--env-file` option above
 
 The trusted database owner applies migrations and the API enforces row authorization. Migration SQL enables RLS and revokes browser-role access; do not grant direct client access to debts. Run migrations against the intended project, once per release, and preserve backups before future changes.
 
-**SQL Editor alternative:** for an owner who cannot yet connect locally, review and run `migrations/001_initial.sql` once in the project's SQL Editor. This creates the debt schema, but does **not** create the migration runner's tracking record. Before later running the CLI against that database, reconcile/baseline `schema_migrations` with the applied file rather than rerunning it (which would fail because tables already exist). The recommended CLI route avoids this extra step. SQL Editor alone also does not give the API a database connection; a private `DATABASE_URL` is still required to run the real API.
+If migrations were applied manually, reconcile the existing schema with `schema_migrations` before running the migration command. The first migration alone cannot support the current API.
 
 ## 4. Verify with your own accounts
 
@@ -83,3 +83,16 @@ Verified against the following Supabase documentation during setup preparation:
 - [Custom SMTP and built-in delivery restrictions](https://supabase.com/docs/guides/auth/auth-smtp)
 - [JWT signing keys and rotation](https://supabase.com/docs/guides/auth/signing-keys)
 - [Connecting to PostgreSQL](https://supabase.com/docs/guides/database/connecting-to-postgres)
+
+## Relational ledger cutover
+
+[Migration 007](../migrations/007_relational_ledgers.sql) requires PostgreSQL 15 or later for security-invoker views. The mobile routes, v5 response, revision checks and MCP authorization remain unchanged. Existing shared records stay separate. No retired device records are imported.
+
+1. Back up the database and verify the migration history through 006. Rehearse the upgrade on an isolated restore. Use the database owner for migrations. Keep the server on a separate restricted login. Check for an exported `DATABASE_URL` before using an environment file, since shell values take precedence.
+2. Drain all API and MCP instances and pause writes. Run the migration command above. The transaction locks `private_ledgers` and `currency_settings`, backfills owner-scoped rows, and compares every reconstructed ledger and rate list to its original. A mismatch aborts the transaction. Only a successful comparison allows removal of the old document columns. Plan downtime for the full backfill and validation.
+3. Check permissions. The existing API role still needs its grants and RLS policies on the pre-007 tables, including SELECT, INSERT and UPDATE on `private_ledgers` and `currency_settings`. If `betweenus_api` exists at migration time, 007 adds restricted role policies and grants for the new tables, schema usage and view reads. For a later or differently named login, have the database owner apply equivalent grants and role-specific policies from the final migration block. Do not give browser roles access to these tables or expose `betweenus_private` through the Data API.
+4. Start only API instances built for 007. Check authenticated ledger and settings reads with a test account, then save and reload a test payment and rate. Verify a second account cannot read those records. Resume traffic after verification.
+
+If the migration fails, verify rollback before resuming the previous API. After commit the old API will fail on the removed columns. Roll forward with compatible code. A full restore of the pre-upgrade backup is only appropriate before any new writes or after a separately verified reconciliation. Never downgrade the schema automatically.
+
+The storage layout keeps `private_ledgers` for revisions, `currency_settings` for main currency and `account_preferences` for appearance. `private_people`, `private_spaces`, `private_space_members`, `private_debts` and `private_debt_payments` hold direct records. `private_events`, `private_event_participants` and `private_event_payments` preserve event costs, ordered splits, names at the time of the expense, repayments and reversals. Saved quotes use `private_exchange_rates`. Always scope joins by owner and record identifier. Participant names remain historical when a saved person is edited or removed.

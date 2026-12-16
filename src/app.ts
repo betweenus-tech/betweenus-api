@@ -49,11 +49,19 @@ export async function buildApp(options: {
     "http://localhost:5173",
     "http://localhost:8081",
   ];
+  app.addHook("onRequest", async (_request, reply) => {
+    reply.header("Cache-Control", "no-store");
+  });
   await app.register(cors, {
     origin: origins,
     exposedHeaders: ["WWW-Authenticate"],
     methods: ["GET", "POST", "PATCH", "PUT"],
-    allowedHeaders: ["Authorization", "Content-Type", "MCP-Protocol-Version"],
+    allowedHeaders: [
+      "Authorization",
+      "Content-Type",
+      "Cache-Control",
+      "MCP-Protocol-Version",
+    ],
   });
   await app.register(rateLimit, { max: 100, timeWindow: "1 minute" });
   app.setErrorHandler((error, _request, reply) => {
@@ -105,14 +113,12 @@ export async function buildApp(options: {
       .parse(req.body);
     return options.store.ledger.preferences(owner, appearance);
   });
-  app.get("/v1/ledger", async (req, reply) => {
+  app.get("/v1/ledger", async (req) => {
     const user = await identity(req.headers.authorization);
-    reply.header("Cache-Control", "no-store");
     return options.store.ledger.get(user);
   });
-  app.post("/v1/ledger/commands", { bodyLimit: 65536 }, async (req, reply) => {
+  app.post("/v1/ledger/commands", { bodyLimit: 65536 }, async (req) => {
     const user = await identity(req.headers.authorization);
-    reply.header("Cache-Control", "no-store");
     return options.store.ledger.write(user, ledgerWrite.parse(req.body));
   });
   app.get("/v1/me", async (req) => identity(req.headers.authorization));
