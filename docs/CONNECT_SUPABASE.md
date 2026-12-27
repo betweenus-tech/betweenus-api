@@ -9,13 +9,12 @@ Open your project in the [Supabase dashboard](https://supabase.com/dashboard), t
 Configure the Expo client's ignored local `.env`:
 
 ```dotenv
-EXPO_PUBLIC_DEMO_MODE=false
 EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
 EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_PUBLIC_KEY
 EXPO_PUBLIC_API_URL=http://localhost:3001
 ```
 
-Check the frontend README for its current start command. For a physical device, use the API computer's reachable LAN address for the API URL, and bind the real-mode API to that interface. `localhost` on a phone means the phone. Remote clients need a reachable HTTPS API; this guide does not deploy one. Restart Expo after changing public variables.
+Check the frontend README for its current start command. For a physical device, use the approved API HTTPS origin or an authorized HTTPS tunnel to the real-mode API. The mobile client only accepts cleartext HTTP on loopback. `localhost` on a phone means the phone. Remote clients need a reachable HTTPS API; this guide does not deploy one. Restart Expo after changing public variables.
 
 The API's existing environment variable is named `SUPABASE_ANON_KEY` for compatibility. **Put the same publishable key in it**; no legacy anon key is required. The adapter sends it as the Supabase `apikey` header. Only the signed-in user's `session.access_token` goes in `Authorization: Bearer ...` when calling BetweenUs. A publishable key is not a user JWT. No secret/service-role API key or JWT signing secret is needed by this API.
 

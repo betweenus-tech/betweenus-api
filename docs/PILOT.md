@@ -1,5 +1,7 @@
 # Pilot architecture and account ownership
 
+> Historical planning document. For account sign-in, multi-currency records, relational storage and Cloud Run, see the [current guide](README.md). The milestones and hosting assumptions below describe the original pilot.
+
 BetweenUs starts with two independent monolith repositories: Expo/TypeScript client in `betweenus-mobile`, and Node/TypeScript/Fastify API in `betweenus-api`. PostgreSQL is the durable source of truth; Supabase Auth supplies verified identity. The client calls the API rather than accessing debt tables. Keep migration, domain transitions, persistence, auth, and routes inside this single API deployable. Use reusable folder conventions, templates, CI, auth adapters and deployment notes for future apps. A shared platform or microservice estate is unnecessary at this stage.
 
 ## First milestone

@@ -1,6 +1,6 @@
 # BetweenUs API session handoff
 
-Snapshot from 10 December 2026. Verify the checkout and current issue before picking up work.
+> Historical snapshot from 10 December 2026. Start with the [current guide](README.md). The mobile app now requires verified sign-in, the API uses the relational ledger through migration 007 and the OAuth rollout targets Cloud Run. The demo below is API-only.
 
 ## Resume on your Mac
 
