@@ -1,6 +1,8 @@
 # BetweenUs API
 
-A small Fastify + TypeScript monolith for friends and family debt acknowledgements. The sibling `betweenus-mobile` repository contains the Expo client. This repository is independently buildable and deployable. Node 24 is required.
+A Fastify + TypeScript API for personal records, shared expenses, debt requests and optional read-only MCP access. The sibling `betweenus-mobile` repository contains the Expo client. This repository is independently buildable and deployable. Node 24 is required.
+
+Start with the [API and mobile guide](docs/README.md) for the current architecture, issue dependencies, ChatGPT and Claude pilots, and the planned expense review flow.
 
 Start a new local Codex session with the [session handoff](docs/SESSION_HANDOFF.md) and the [local-first instructions](AGENTS.md#local-first-workflow-10-december-2026).
 
@@ -34,15 +36,17 @@ For step-by-step project connection, email OTP settings and private environment 
 ## Persistent setup
 
 1. Create a PostgreSQL database under your own account. For local Docker: export a strong `POSTGRES_PASSWORD`, run `docker compose up -d`, then export `DATABASE_URL=postgresql://betweenus:YOUR_PASSWORD@localhost:5432/betweenus` (URL-encode special characters). The named volume keeps data across restarts. Removing the volume deletes data.
-2. Run `npm ci && npm run build`, then `npm run migrate`. The migration runner is transactional and records applied filenames under an advisory lock. Production image equivalent: `node dist/migrate.js`, run once as a release step before starting the service. Back up before future schema changes; no automated downgrade is provided.
+2. For an existing database, read the [coordinated relational cutover](docs/CONNECT_SUPABASE.md#relational-ledger-cutover) before migrating. Run `npm ci && npm run build`, then `npm run migrate`. The migration runner is transactional and records applied filenames under an advisory lock. Production image equivalent: `node dist/migrate.js`, run once as a release step before starting the service. Back up before future schema changes; no automated downgrade is provided.
 3. Create a Supabase project and enable confirmed email sign-in. Use an asymmetric signing key (ES256 or RS256); legacy shared-secret HS256 tokens are intentionally unsupported. Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` (publishable/anon key). Set the auth redirect allowlist for the real client. Configure production email delivery in Supabase before a real pilot.
 4. Set `DEMO_MODE=false`, `NODE_ENV=production`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, exact comma-separated `CORS_ORIGINS`, and `HOST=0.0.0.0` behind your host's HTTPS ingress. Port defaults to 3001. Store database credentials only in server secrets. Use your database provider's TLS connection string and trusted certificate settings; do not disable certificate verification.
 
-The API verifies JWT signature, issuer, expiry, algorithm and `authenticated` audience, then calls Supabase `/auth/v1/user` to confirm current identity and confirmed email. Unverified accounts are rejected. Auth outages fail closed. Use a valid Supabase access token as the bearer token. Social login is not configured by this repository. The bundled client currently demonstrates fake local identities; connecting its real sign-in UI is follow-up work.
+The API verifies JWT signature, issuer, expiry, algorithm and `authenticated` audience, then calls Supabase `/auth/v1/user` to confirm current identity and confirmed email. Unverified accounts are rejected. Auth outages fail closed. Use a valid Supabase access token as the bearer token. Social login is not configured by this repository. The Expo client uses email verification codes. Demo identities are for local API tests only.
 
-The database is server-only. The migration enables RLS with no browser policies and revokes `anon` and `authenticated` grants if those Supabase roles exist. Connect the API using the trusted table owner/server database role, never an anon client connection. The API enforces row authorization. Do not expose database credentials in Expo or create direct client table policies. Use a separate database/project per application initially.
+The database is server-only. The migration enables RLS with no browser policies and revokes `anon` and `authenticated` grants if those Supabase roles exist. Use the database owner for migrations and a separate restricted server login with the [required grants and policies](docs/CONNECT_SUPABASE.md#relational-ledger-cutover) for the API. The API enforces row authorization. Do not expose database credentials in Expo or create direct client table policies. Use a separate database/project per application initially.
 
 ## API contract
+
+The table covers identity and shared debt requests. See [account ledger and MCP](#account-ledger-and-mcp) for personal records and connected tools.
 
 All `/v1/*` routes require `Authorization: Bearer <token>`. `/health` returns process liveness plus mode and storage; it does not test database or auth connectivity.
 
@@ -79,11 +83,11 @@ npm test
 npm run format:check
 ```
 
-Tests cover authorization, untrusted identity headers, validation, response transitions, dispute reasons, balances, bound identity changes, and production SQL executed against embedded PostgreSQL (PGlite). CI also runs migrations and competing-response row-lock tests against PostgreSQL 17 (`DATABASE_URL` enables the network test, otherwise it skips); production networking, TLS, concurrent row-lock behavior and live Supabase credentials need deployment smoke checks. Embedded PostgreSQL does not exercise network connections. No external services were provisioned.
+Tests cover authorization, untrusted identity headers, validation, response transitions, dispute reasons, balances, bound identity changes, and production SQL executed against embedded PostgreSQL (PGlite). CI also runs migrations and competing-response row-lock tests against PostgreSQL 17 (`DATABASE_URL` enables the network test, otherwise it skips); production networking, TLS, concurrent row-lock behavior and live Supabase credentials need deployment smoke checks. Embedded PostgreSQL does not exercise network connections. These tests do not establish live service status.
 
-The durable store uses typed columns, indexed scoped authorization queries, and a row lock for the response transaction, which saves state and history atomically. It loads a user's records for totals and does not paginate yet; suitable for a small pilot, add pagination and database aggregation before higher volume. The in-process rate limit is 100 requests per IP per minute and resets on restart; configure a trusted ingress and shared limiting if scaling beyond one instance. Proxy trust is intentionally disabled by default. No payment handling, email invitation delivery, reminder jobs, dispute resolution, instalments, CSV export, or account deletion workflow is implemented.
+The durable store uses typed columns, indexed scoped authorization queries, and a row lock for the response transaction, which saves state and history atomically. It loads a user's records for totals and does not paginate yet; suitable for a small pilot, add pagination and database aggregation before higher volume. The in-process rate limit is 100 requests per IP per minute and resets on restart; configure a trusted ingress and shared limiting if scaling beyond one instance. Proxy trust is intentionally disabled by default. The API records repayments without transferring funds. No payment processing, email invitation delivery, reminder jobs, dispute resolution, instalments, CSV export, or account deletion workflow is implemented.
 
-See [pilot architecture and ownership](docs/PILOT.md) for deployment and next steps.
+See the [Cloud Run and OAuth rollout](docs/MCP_ROLLOUT.md) for the planned integration and the [original pilot](docs/PILOT.md) for historical context.
 
 For an existing Ubuntu EC2 instance, see [EC2 release deployment](docs/DEPLOY_EC2.md). Build the release locally; the server only installs production dependencies.
 

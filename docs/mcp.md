@@ -1,5 +1,7 @@
 # BetweenUs OAuth for MCP
 
+> Current single-client contract. For the proposed two-client configuration, see [rollout and checks](MCP_ROLLOUT.md) and [provider pilots](CONNECTOR_PILOTS.md). Live settings and provider support require separate verification.
+
 The API is a resource server. Use the same Supabase project as the mobile app for email verification and [OAuth 2.1 with PKCE](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication). The only tool is `get_balances`. It accepts no arguments and returns currency totals in integer minor units, grouped into personal ledger, confirmed shared requests and existing shared spaces. A mobile session cannot call this tool. Delegated clients cannot call the mobile REST routes.
 
 ## Consent and token contents
